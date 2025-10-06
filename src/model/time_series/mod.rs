@@ -186,7 +186,7 @@ where
                     .flatten()?;
 
                 Ok(TimeValue {
-                    timestamp: timestamp,
+                    timestamp,
                     value: charge,
                 })
             }
