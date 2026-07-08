@@ -1,11 +1,11 @@
 use std::{collections::HashMap, str::FromStr};
 
 use aws_sdk_dynamodb::types::AttributeValue;
+use chrono::{DateTime, Utc};
 use ringbuffer::{ConstGenericRingBuffer, RingBuffer};
 use serde::{ser::SerializeSeq, Serialize};
-use time::OffsetDateTime;
 
-pub const TIME_SERIES_DEFAULT_ENTRIES: usize = 10;
+pub const TIME_SERIES_DEFAULT_ENTRIES: usize = 80;
 
 pub const TIMESTAMP_KEY: &str = "ts";
 pub const CHARGE_KEY: &str = "v";
@@ -109,15 +109,14 @@ impl<const N: usize> From<TimeSeries<f32, N>> for Vec<AttributeValue> {
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub struct TimeValue<T> {
-    #[serde(with = "time::serde::rfc3339")]
-    pub timestamp: OffsetDateTime,
+    pub timestamp: chrono::DateTime<chrono::Utc>,
     pub value: T,
 }
 
 impl<T> TimeValue<T> {
     pub fn new(value: T) -> Self {
         Self {
-            timestamp: OffsetDateTime::now_utc(),
+            timestamp: Utc::now(),
             value,
         }
     }
@@ -130,12 +129,7 @@ impl From<TimeValue<f32>> for AttributeValue {
         // Rfc3339 is a stable formatting format, we should panic on failure to format
         mapping.insert(
             TIMESTAMP_KEY.to_owned(),
-            AttributeValue::S(
-                value
-                    .timestamp
-                    .format(&time::format_description::well_known::Rfc3339)
-                    .unwrap(),
-            ),
+            AttributeValue::S(value.timestamp.to_rfc3339()),
         );
 
         mapping.insert(
@@ -156,14 +150,12 @@ where
     fn try_from(value: &AttributeValue) -> Result<Self, Self::Error> {
         match value {
             AttributeValue::M(mapping) => {
-                let timestamp: OffsetDateTime = mapping
+                let timestamp: DateTime<Utc> = mapping
                     .get(TIMESTAMP_KEY)
                     .map(|v| match v {
-                        AttributeValue::S(timestamp) => OffsetDateTime::parse(
-                            timestamp,
-                            &time::format_description::well_known::Rfc3339,
-                        )
-                        .map_err(anyhow::Error::new),
+                        AttributeValue::S(timestamp) => DateTime::parse_from_rfc3339(timestamp)
+                            .map_err(anyhow::Error::new)
+                            .map(|dt| dt.with_timezone(&Utc)),
                         _ => Err(anyhow::anyhow!("Unexpected attribute type for timestamp")),
                     })
                     .ok_or(anyhow::anyhow!(

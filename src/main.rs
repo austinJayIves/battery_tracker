@@ -5,7 +5,6 @@ use battery_tracker::{
 };
 use lambda_http::{service_fn, Error, IntoResponse, Request, RequestExt, RequestPayloadExt};
 use serde_json::json;
-use time::Duration as TDuration;
 use tracing::instrument;
 use tracing_subscriber::fmt::format::FmtSpan;
 
@@ -65,13 +64,9 @@ async fn func(request: Request) -> Result<impl IntoResponse, Error> {
 
     device_charge_info.add_device_charge(device_charge);
 
-    let time_left =
-        determine_time_remaining(&device_charge_info).map(|duration| format!("{:.2}", duration));
-
     let response = json!( {
         "deviceId": device_id,
         "deviceCharge": format!("{:.2}", device_charge),
-        "timeLeft": time_left,
         "chargeDelta": charge_delta,
         "chargeSeries": &device_charge_info
     });
@@ -81,8 +76,4 @@ async fn func(request: Request) -> Result<impl IntoResponse, Error> {
         .await?;
 
     Ok(response)
-}
-
-fn determine_time_remaining(_device_charge_info: &DeviceChargeInfo) -> Option<TDuration> {
-    Some(TDuration::days(3))
 }

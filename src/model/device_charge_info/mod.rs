@@ -1,12 +1,14 @@
 use std::collections::HashMap;
 
 use aws_sdk_dynamodb::types::AttributeValue;
+use chrono::Utc;
 use serde::Serialize;
 
 use crate::model::time_series::{TimeSeries, TimeValue, TIME_SERIES_DEFAULT_ENTRIES};
 
 const ID_KEY: &str = "id";
 const CHARGE_LIST_KEY: &str = "cL";
+const TTL_KEY: &str = "ttl";
 
 #[derive(Debug, Clone, Serialize)]
 pub struct DeviceChargeInfo {
@@ -65,6 +67,15 @@ impl From<DeviceChargeInfo> for DynamoDBMapping {
         mapping.insert(
             CHARGE_LIST_KEY.to_owned(),
             AttributeValue::L(value.device_charge_series.into()),
+        );
+
+        mapping.insert(
+            TTL_KEY.to_owned(),
+            AttributeValue::N(
+                (Utc::now() + chrono::TimeDelta::days(72))
+                    .timestamp()
+                    .to_string(),
+            ),
         );
 
         DynamoDBMapping(mapping)

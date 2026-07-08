@@ -47,7 +47,7 @@ impl DeviceStateClient {
             })
             .transpose()?;
 
-        Ok(device_state.map(|v| v[0].clone()))
+        Ok(device_state.and_then(|v| v.first().cloned()))
     }
 
     pub async fn set_device_state(
